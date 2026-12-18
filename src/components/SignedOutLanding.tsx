@@ -4,12 +4,16 @@ import { PWAInstallButton } from './PWAControls';
 
 interface SignedOutLandingProps {
   onSignIn: () => void;
+  onSignInRedirect?: () => void;
+  showRedirectOption?: boolean;
   isSigningIn: boolean;
   notice: string | null;
 }
 
 export const SignedOutLanding: React.FC<SignedOutLandingProps> = ({
   onSignIn,
+  onSignInRedirect,
+  showRedirectOption,
   isSigningIn,
   notice,
 }) => {
@@ -84,8 +88,18 @@ export const SignedOutLanding: React.FC<SignedOutLandingProps> = ({
               </p>
 
               {notice && (
-                <div className="mt-4 rounded-md border border-red-200 bg-red-50 p-3 text-xs font-medium text-red-800">
-                  {notice}
+                <div className="mt-4 rounded-md border border-red-200 bg-red-50 p-3 text-xs font-medium text-red-800 space-y-2">
+                  <p>{notice}</p>
+                  {showRedirectOption && onSignInRedirect && (
+                    <button
+                      type="button"
+                      onClick={onSignInRedirect}
+                      disabled={isSigningIn}
+                      className="inline-flex items-center rounded border border-red-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-red-800 hover:bg-red-100 cursor-pointer"
+                    >
+                      Masuk via Redirect Halaman Penuh
+                    </button>
+                  )}
                 </div>
               )}
 

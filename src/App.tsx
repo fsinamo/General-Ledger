@@ -31,7 +31,13 @@ import {
   TaxCode,
   UserAccount,
 } from './types/gl';
-import { googleSignIn, initAuth, logout } from './services/auth';
+import {
+  formatAuthError,
+  googleSignIn,
+  googleSignInWithRedirect,
+  initAuth,
+  logout,
+} from './services/auth';
 import {
   AuthAccessError,
   clearConnectionConfig,
@@ -108,6 +114,7 @@ export default function App() {
   const [token, setToken] = useState<string | null>(null);
   const [isSigningIn, setIsSigningIn] = useState(false);
   const [authNotice, setAuthNotice] = useState<string | null>(null);
+  const [canRedirectFallback, setCanRedirectFallback] = useState(false);
 
   const [connection, setConnection] = useState<ConnectionConfig | null>(() =>
     loadSavedConnectionConfig()
@@ -139,13 +146,14 @@ export default function App() {
         setNeedsAuth(false);
         setIsCheckingAuth(false);
       },
-      () => {
+      (notice) => {
         setUser(null);
         setToken(null);
         setDb(null);
         setCurrentUser(null);
         setNeedsAuth(true);
         setIsCheckingAuth(false);
+        if (notice) setAuthNotice(notice);
       }
     );
     return unsubscribe;
@@ -216,6 +224,7 @@ export default function App() {
   const handleLogin = async () => {
     setIsSigningIn(true);
     setAuthNotice(null);
+    setCanRedirectFallback(false);
     try {
       const result = await googleSignIn();
       if (result) {
@@ -223,9 +232,22 @@ export default function App() {
         setToken(result.accessToken);
         setNeedsAuth(false);
       }
-    } catch {
-      setAuthNotice('Proses masuk Google dibatalkan atau pop-up diblokir. Izinkan pop-up dan coba lagi.');
+    } catch (err) {
+      const formatted = formatAuthError(err);
+      setAuthNotice(formatted.message);
+      setCanRedirectFallback(formatted.canUseRedirect);
     } finally {
+      setIsSigningIn(false);
+    }
+  };
+
+  const handleLoginRedirect = async () => {
+    setIsSigningIn(true);
+    setAuthNotice(null);
+    try {
+      await googleSignInWithRedirect();
+    } catch (err) {
+      setAuthNotice(formatAuthError(err).message);
       setIsSigningIn(false);
     }
   };
@@ -1244,6 +1266,8 @@ export default function App() {
       <>
         <SignedOutLanding
           onSignIn={handleLogin}
+          onSignInRedirect={handleLoginRedirect}
+          showRedirectOption={canRedirectFallback}
           isSigningIn={isSigningIn}
           notice={authNotice}
         />

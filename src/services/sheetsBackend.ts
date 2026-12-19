@@ -505,7 +505,17 @@ async function callAppsScript(
     if (data.error === 'UNAUTHORIZED') {
       throw new AuthAccessError('UNAUTHORIZED', data.message);
     }
-    throw new Error(data.message || 'Gagal memproses permintaan Apps Script.');
+    const rawMsg = String(data.message || '');
+    if (
+      data.error === 'MISSING_APPS_SCRIPT_PERMISSION' ||
+      rawMsg.includes('script.external_request') ||
+      rawMsg.includes('UrlFetchApp.fetch')
+    ) {
+      throw new Error(
+        'Izin Apps Script belum lengkap (script.external_request). Buka editor Apps Script, perbarui Code.gs & appsscript.json, jalankan fungsi authorizePermissions() sekali lalu klik Izinkan, kemudian Deploy ulang sebagai Versi Baru.'
+      );
+    }
+    throw new Error(rawMsg || 'Gagal memproses permintaan Apps Script.');
   }
   return data;
 }

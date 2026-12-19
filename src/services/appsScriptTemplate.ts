@@ -1,3 +1,24 @@
+export function generateAppsScriptManifest(): string {
+  return JSON.stringify(
+    {
+      timeZone: 'Asia/Jakarta',
+      dependencies: {},
+      exceptionLogging: 'STACKDRIVER',
+      runtimeVersion: 'V8',
+      webapp: {
+        executeAs: 'USER_DEPLOYING',
+        access: 'ANYONE_ANONYMOUS',
+      },
+      oauthScopes: [
+        'https://www.googleapis.com/auth/spreadsheets',
+        'https://www.googleapis.com/auth/script.external_request',
+      ],
+    },
+    null,
+    2
+  );
+}
+
 export function generateAppsScriptCode(spreadsheetId: string): string {
   const safeId = spreadsheetId.trim() || 'MASUKKAN_SPREADSHEET_ID_ANDA_DI_SINI';
   return `/**
@@ -5,13 +26,18 @@ export function generateAppsScriptCode(spreadsheetId: string): string {
  * Database: Google Sheets (${safeId})
  * Keamanan: Verifikasi Token Google OAuth + Kontrol Akses Berbasis Peran (RBAC)
  *
- * Cara Deploy:
+ * Cara Deploy / Perbarui Izin:
  * 1. Buka Google Sheet Anda -> Ekstensi -> Apps Script
  * 2. Tempel seluruh kode ini ke Code.gs dan simpan
- * 3. Klik Terapkan (Deploy) -> Deployment Baru -> Jenis: Aplikasi Web
- * 4. Jalankan sebagai: Saya (Me)
- * 5. Yang memiliki akses: Siapa saja (Anyone) — verifikasi identitas tetap dicek via Google OAuth token!
- * 6. Salin URL Web App dan tempel ke halaman Koneksi di Neraca Ledger
+ * 3. (Disarankan) Aktifkan "Tampilkan file manifes appsscript.json" di Setelan Proyek,
+ *    lalu tempel isi appsscript.json agar izin script.external_request & spreadsheets tercatat eksplisit
+ * 4. Pilih fungsi "authorizePermissions" di toolbar atas -> klik Jalankan (Run)
+ *    -> Tinjau izin (Review permissions) -> Pilih akun Google Anda -> Izinkan (Allow)
+ * 5. Klik Terapkan (Deploy) -> Kelola deployment (Manage deployments) -> ikon Edit ->
+ *    pilih "Versi baru (New version)" -> Terapkan (atau Deployment Baru -> Aplikasi Web)
+ *    - Jalankan sebagai: Saya (Me)
+ *    - Yang memiliki akses: Siapa saja (Anyone) — identitas tetap diverifikasi via token Google OAuth!
+ * 6. Salin URL Web App (/exec) dan tempel ke halaman Koneksi di Neraca Ledger
  */
 
 const SPREADSHEET_ID = '${safeId}';
@@ -33,6 +59,19 @@ const SHEET_NAMES = [
   'budgets',
   'audit_logs'
 ];
+
+/**
+ * Jalankan fungsi ini SEKALI secara manual di editor Apps Script
+ * untuk memberikan izin Google Sheets DAN UrlFetchApp (script.external_request).
+ */
+function authorizePermissions() {
+  var ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+  Logger.log('Akses Google Sheets OK: ' + ss.getName());
+  var check = UrlFetchApp.fetch('https://www.googleapis.com/oauth2/v3/tokeninfo', {
+    muteHttpExceptions: true
+  });
+  Logger.log('Akses UrlFetchApp OK (status ' + check.getResponseCode() + ')');
+}
 
 function doGet(e) {
   return jsonResponse({
@@ -160,7 +199,15 @@ function doPost(e) {
 
     return jsonResponse({ ok: false, error: 'UNKNOWN_ACTION', message: 'Aksi tidak dikenal: ' + action });
   } catch (err) {
-    return jsonResponse({ ok: false, error: 'SERVER_ERROR', message: String(err && err.message ? err.message : err) });
+    var msg = String(err && err.message ? err.message : err);
+    if (msg.indexOf('script.external_request') !== -1 || msg.indexOf('UrlFetchApp.fetch') !== -1) {
+      return jsonResponse({
+        ok: false,
+        error: 'MISSING_APPS_SCRIPT_PERMISSION',
+        message: 'Izin script.external_request belum diberikan di Apps Script. Jalankan fungsi authorizePermissions() di editor Apps Script, setujui izin, lalu deploy ulang sebagai Versi Baru.'
+      });
+    }
+    return jsonResponse({ ok: false, error: 'SERVER_ERROR', message: msg });
   } finally {
     lock.releaseLock();
   }

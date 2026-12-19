@@ -135,7 +135,7 @@ export default function App() {
 
   const showToast = (type: 'ok' | 'err', text: string) => {
     setToast({ type, text });
-    setTimeout(() => setToast(null), 4500);
+    setTimeout(() => setToast(null), type === 'err' ? 9000 : 4500);
   };
 
   useEffect(() => {
